@@ -24,6 +24,8 @@ ALLOWED_STATIC_FILES = {
     "/index.html": BASE_DIR / "index.html",
     "/styles.css": BASE_DIR / "styles.css",
     "/app.js": BASE_DIR / "app.js",
+    "/assets/ugb-logo-pos.png": BASE_DIR / "assets" / "ugb-logo-pos.png",
+    "/assets/ugb-logo-neg.png": BASE_DIR / "assets" / "ugb-logo-neg.png",
 }
 
 MODEL_LOCK = threading.Lock()
