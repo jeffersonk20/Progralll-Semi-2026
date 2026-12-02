@@ -60,10 +60,10 @@ h1, h2, h3, h4, .h4, .h5, .ugb-btn-primary, .ugb-result-number {
 .ugb-pill-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.4rem 0.9rem;
+  padding: 0.35rem 0.85rem;
   border-radius: 999px;
   font-family: "Poppins", sans-serif;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--ugb-cobalt);
   background-color: rgba(28, 33, 209, 0.08);
@@ -112,6 +112,42 @@ h1, h2, h3, h4, .h4, .h5, .ugb-btn-primary, .ugb-result-number {
   color: var(--ugb-navy);
 }
 
+/* Selectores de unidades y botón de intercambio */
+.ugb-select {
+  font-family: "Poppins", sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ugb-navy);
+  border-color: var(--ugb-border);
+}
+
+.ugb-select:focus {
+  border-color: var(--ugb-cobalt);
+  box-shadow: 0 0 0 0.25rem rgba(28, 33, 209, 0.15);
+}
+
+.ugb-swap-btn {
+  height: 46px;
+  border-radius: 0.5rem;
+  border: 1px solid var(--ugb-border);
+  background-color: #eef2fb;
+  color: var(--ugb-cobalt);
+  font-size: 1.1rem;
+  transition: all 0.15s ease;
+}
+
+.ugb-swap-btn:hover,
+.ugb-swap-btn:focus {
+  background-color: var(--ugb-cobalt);
+  border-color: var(--ugb-cobalt);
+  color: #ffffff;
+}
+
+.ugb-model-indicator {
+  background-color: #eef4ff;
+  border: 1px solid rgba(28, 33, 209, 0.2);
+}
+
 /* Inputs y botones UGB */
 .ugb-input-group .form-control:focus {
   border-color: var(--ugb-cobalt);
@@ -122,6 +158,8 @@ h1, h2, h3, h4, .h4, .h5, .ugb-btn-primary, .ugb-result-number {
   background-color: var(--ugb-navy);
   color: #ffffff;
   border-color: var(--ugb-navy);
+  min-width: 3.2rem;
+  justify-content: center;
 }
 
 .ugb-preset-btn {
@@ -213,7 +251,7 @@ h1, h2, h3, h4, .h4, .h5, .ugb-btn-primary, .ugb-result-number {
   background-color: #eef2fb;
   color: var(--ugb-navy);
   font-family: "Poppins", sans-serif;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
 }
 
 /* Footer institucional */

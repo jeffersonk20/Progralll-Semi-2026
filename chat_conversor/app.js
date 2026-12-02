@@ -1,16 +1,73 @@
 (() => {
   "use strict";
 
-  // Si la página se sirve desde el servidor Python nativo usa el mismo origen;
-  // si se abre como archivo local o desde otro puerto (ej. Live Server), apunta a 127.0.0.1:8000.
   const API_BASE =
     window.location.protocol === "file:" ||
     (window.location.port && window.location.port !== "8000")
       ? "http://127.0.0.1:8000"
       : "";
 
+  const SCALES = {
+    celsius: {
+      label: "grados Celsius",
+      symbol: "°C",
+      placeholder: "Ej: 100, 37, 0, -40",
+      presets: [
+        { value: -40, text: "-40 °C" },
+        { value: 0, text: "0 °C (Congelación)" },
+        { value: 25, text: "25 °C (Ambiente)" },
+        { value: 37, text: "37 °C (Corporal)" },
+        { value: 100, text: "100 °C (Ebullición)" },
+      ],
+    },
+    fahrenheit: {
+      label: "grados Fahrenheit",
+      symbol: "°F",
+      placeholder: "Ej: 212, 98.6, 32, -40",
+      presets: [
+        { value: -40, text: "-40 °F" },
+        { value: 32, text: "32 °F (Congelación)" },
+        { value: 77, text: "77 °F (Ambiente)" },
+        { value: 98.6, text: "98.6 °F (Corporal)" },
+        { value: 212, text: "212 °F (Ebullición)" },
+      ],
+    },
+    kelvin: {
+      label: "Kelvin",
+      symbol: "K",
+      placeholder: "Ej: 373.15, 310.15, 273.15, 0",
+      presets: [
+        { value: 0, text: "0 K (Cero absoluto)" },
+        { value: 273.15, text: "273.15 K (Congelación)" },
+        { value: 298.15, text: "298.15 K (Ambiente)" },
+        { value: 310.15, text: "310.15 K (Corporal)" },
+        { value: 373.15, text: "373.15 K (Ebullición)" },
+      ],
+    },
+  };
+
+  const ROUTE_MODEL_LABELS = {
+    "celsius->fahrenheit": "conversor.h5 (Inferencia directa °C → °F)",
+    "celsius->kelvin": "modelo_celsius_a_kelvin.h5 (Inferencia directa °C → K)",
+    "fahrenheit->celsius": "conversor.h5 (Inversa de pesos aprendidos °F → °C)",
+    "kelvin->celsius": "modelo_celsius_a_kelvin.h5 (Inversa de pesos aprendidos K → °C)",
+    "fahrenheit->kelvin": "conversor.h5 (°F → °C) + modelo_celsius_a_kelvin.h5 (°C → K)",
+    "kelvin->fahrenheit": "modelo_celsius_a_kelvin.h5 (K → °C) + conversor.h5 (°C → °F)",
+  };
+
   const form = document.getElementById("converter-form");
-  const celsiusInput = document.getElementById("celsius-input");
+  const originSelect = document.getElementById("origin-select");
+  const destinationSelect = document.getElementById("destination-select");
+  const swapUnitsBtn = document.getElementById("swap-units-btn");
+  const selectedModelText = document.getElementById("selected-model-text");
+  const headerRouteBadge = document.getElementById("header-route-badge");
+  const cardRouteBadge = document.getElementById("card-route-badge");
+
+  const tempInputLabel = document.getElementById("temp-input-label");
+  const tempInput = document.getElementById("temp-input");
+  const inputUnitTag = document.getElementById("input-unit-tag");
+  const presetsContainer = document.getElementById("presets-container");
+
   const convertBtn = document.getElementById("convert-btn");
   const btnLabel = convertBtn.querySelector(".btn-label");
   const btnLoading = convertBtn.querySelector(".btn-loading");
@@ -20,14 +77,14 @@
   const errorMessage = document.getElementById("error-message");
 
   const resultPanel = document.getElementById("result-panel");
-  const resultFahrenheit = document.getElementById("result-fahrenheit");
-  const resultCelsius = document.getElementById("result-celsius");
+  const resultValue = document.getElementById("result-value");
+  const resultInput = document.getElementById("result-input");
   const resultExact = document.getElementById("result-exact");
   const resultDiff = document.getElementById("result-diff");
+  const resultStrategy = document.getElementById("result-strategy");
   const tempBadge = document.getElementById("temp-badge");
   const thermalProgress = document.getElementById("thermal-progress");
 
-  const presetButtons = document.querySelectorAll(".preset-btn");
   const historyEmpty = document.getElementById("history-empty");
   const historyTableWrapper = document.getElementById("history-table-wrapper");
   const historyBody = document.getElementById("history-body");
@@ -65,12 +122,55 @@
       }
       const data = await response.json();
       if (data.listo) {
-        setStatus("online", `Modelo ${data.modelo} listo`);
+        const count = data.modelos ? Object.keys(data.modelos).length : 1;
+        setStatus("online", `${count} modelos listos`);
       } else {
-        setStatus("offline", "Modelo no cargado");
+        setStatus("offline", "Modelos no cargados");
       }
     } catch {
       setStatus("offline", "Servidor desconectado");
+    }
+  }
+
+  function renderPresets(originScale) {
+    const scaleInfo = SCALES[originScale];
+    presetsContainer.innerHTML = "";
+    for (const preset of scaleInfo.presets) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-sm ugb-preset-btn preset-btn";
+      btn.textContent = preset.text;
+      btn.addEventListener("click", () => {
+        tempInput.value = String(preset.value);
+        convertTemperature(String(preset.value));
+      });
+      presetsContainer.appendChild(btn);
+    }
+  }
+
+  function syncScaleUI({ refreshPresets = false } = {}) {
+    const origin = originSelect.value;
+    const destination = destinationSelect.value;
+    const originInfo = SCALES[origin];
+    const destInfo = SCALES[destination];
+
+    const routeText = `${originInfo.symbol} → ${destInfo.symbol}`;
+    headerRouteBadge.textContent = routeText;
+    cardRouteBadge.textContent = routeText;
+
+    tempInputLabel.textContent = `Temperatura en ${originInfo.label} (${originInfo.symbol})`;
+    tempInput.placeholder = originInfo.placeholder;
+    inputUnitTag.textContent = originInfo.symbol;
+
+    if (origin === destination) {
+      selectedModelText.textContent = "Misma escala (valor directo sin modelo)";
+    } else {
+      selectedModelText.textContent =
+        ROUTE_MODEL_LABELS[`${origin}->${destination}`] || "Modelo Keras";
+    }
+
+    if (refreshPresets) {
+      renderPresets(origin);
     }
   }
 
@@ -102,8 +202,8 @@
     if (celsius <= 24) {
       return {
         panelClass: "theme-mild",
-        badgeClass: "text-bg-success",
-        barClass: "bg-success",
+        badgeClass: "text-bg-info",
+        barClass: "bg-info",
         label: "Templado",
       };
     }
@@ -124,17 +224,19 @@
   }
 
   function renderResult(data) {
-    const celsius = Number(data.celsius);
-    const fahrenheit = Number(data.fahrenheit);
-    const exact = Number(data.formula_exacta);
-    const diff = Math.abs(fahrenheit - exact);
+    const inputVal = Number(data.valor_entrada);
+    const outputVal = Number(data.resultado);
+    const exactVal = Number(data.formula_exacta);
+    const celsiusEquiv = Number(data.celsius_equivalente);
+    const diff = Math.abs(outputVal - exactVal);
 
-    resultFahrenheit.textContent = `${fahrenheit.toFixed(2)} °F`;
-    resultCelsius.textContent = `${celsius.toFixed(2)} °C`;
-    resultExact.textContent = `${exact.toFixed(2)} °F`;
-    resultDiff.textContent = `±${diff.toFixed(4)} °F`;
+    resultValue.textContent = `${outputVal.toFixed(2)} ${data.simbolo_destino}`;
+    resultInput.textContent = `${inputVal.toFixed(2)} ${data.simbolo_origen}`;
+    resultExact.textContent = `${exactVal.toFixed(2)} ${data.simbolo_destino}`;
+    resultDiff.textContent = `±${diff.toFixed(4)} ${data.simbolo_destino}`;
+    resultStrategy.textContent = data.estrategia || data.modelo;
 
-    const category = getThermalCategory(celsius);
+    const category = getThermalCategory(celsiusEquiv);
     resultPanel.classList.remove(
       "d-none",
       "theme-cold",
@@ -147,10 +249,20 @@
     tempBadge.className = `badge rounded-pill ${category.badgeClass}`;
     tempBadge.textContent = category.label;
 
-    // Normaliza un rango visual de -50 °C a 150 °C
-    const percent = Math.max(5, Math.min(100, ((celsius + 50) / 200) * 100));
+    // Normaliza un rango visual de -50 °C a 150 °C usando el equivalente en Celsius
+    const percent = Math.max(5, Math.min(100, ((celsiusEquiv + 50) / 200) * 100));
     thermalProgress.className = `progress-bar ${category.barClass}`;
     thermalProgress.style.width = `${percent.toFixed(1)}%`;
+  }
+
+  function formatCompactModel(modelosUsados) {
+    if (!Array.isArray(modelosUsados) || modelosUsados.length === 0) {
+      return "Directo";
+    }
+    if (modelosUsados.length === 2) {
+      return "Ambos (.h5)";
+    }
+    return modelosUsados[0] === "conversor.h5" ? "conversor.h5" : "kelvin.h5";
   }
 
   function renderHistory() {
@@ -170,20 +282,28 @@
     for (const item of historyItems) {
       const tr = document.createElement("tr");
 
-      const tdCelsius = document.createElement("td");
-      tdCelsius.className = "fw-semibold";
-      tdCelsius.textContent = `${item.celsius.toFixed(2)} °C`;
+      const tdInput = document.createElement("td");
+      tdInput.className = "fw-semibold";
+      tdInput.textContent = `${item.valor_entrada.toFixed(2)} ${item.simbolo_origen}`;
 
-      const tdPred = document.createElement("td");
-      tdPred.className = "text-primary fw-bold";
-      tdPred.textContent = `${item.fahrenheit.toFixed(2)} °F`;
+      const tdResult = document.createElement("td");
+      tdResult.className = "ugb-text-cobalt fw-bold";
+      tdResult.textContent = `${item.resultado.toFixed(2)} ${item.simbolo_destino}`;
+
+      const tdModel = document.createElement("td");
+      const modelBadge = document.createElement("span");
+      modelBadge.className = "badge rounded-pill text-bg-light border text-dark";
+      modelBadge.title = item.modelo;
+      modelBadge.textContent = formatCompactModel(item.modelos_usados);
+      tdModel.appendChild(modelBadge);
 
       const tdExact = document.createElement("td");
-      tdExact.className = "text-end text-muted small";
-      tdExact.textContent = `${item.formula_exacta.toFixed(2)} °F`;
+      tdExact.className = "text-end text-muted";
+      tdExact.textContent = `${item.formula_exacta.toFixed(2)} ${item.simbolo_destino}`;
 
-      tr.appendChild(tdCelsius);
-      tr.appendChild(tdPred);
+      tr.appendChild(tdInput);
+      tr.appendChild(tdResult);
+      tr.appendChild(tdModel);
       tr.appendChild(tdExact);
       historyBody.appendChild(tr);
     }
@@ -193,9 +313,14 @@
     hideError();
 
     const parsed = Number(rawValue);
+    const origin = originSelect.value;
+    const destination = destinationSelect.value;
+
     if (rawValue === "" || !Number.isFinite(parsed)) {
-      showError("Por favor, ingresa un número válido en grados Celsius.");
-      celsiusInput.focus();
+      showError(
+        `Por favor, ingresa un número válido en ${SCALES[origin].label}.`
+      );
+      tempInput.focus();
       return;
     }
 
@@ -206,7 +331,11 @@
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ celsius: parsed }),
+        body: JSON.stringify({
+          valor: parsed,
+          origen: origin,
+          destino: destination,
+        }),
       });
 
       const payload = await response.json();
@@ -215,12 +344,16 @@
       }
 
       renderResult(payload);
-      setStatus("online", `Modelo ${payload.modelo} listo`);
+      setStatus("online", "2 modelos listos");
 
       historyItems.unshift({
-        celsius: Number(payload.celsius),
-        fahrenheit: Number(payload.fahrenheit),
+        valor_entrada: Number(payload.valor_entrada),
+        resultado: Number(payload.resultado),
         formula_exacta: Number(payload.formula_exacta),
+        simbolo_origen: payload.simbolo_origen,
+        simbolo_destino: payload.simbolo_destino,
+        modelos_usados: payload.modelos_usados || [],
+        modelo: payload.modelo || "Directo",
       });
       if (historyItems.length > MAX_HISTORY) {
         historyItems.pop();
@@ -242,15 +375,31 @@
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    convertTemperature(celsiusInput.value.trim());
+    convertTemperature(tempInput.value.trim());
   });
 
-  presetButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      const value = button.getAttribute("data-celsius") || "";
-      celsiusInput.value = value;
-      convertTemperature(value);
-    });
+  originSelect.addEventListener("change", () => {
+    syncScaleUI({ refreshPresets: true });
+    if (tempInput.value.trim() !== "") {
+      convertTemperature(tempInput.value.trim());
+    }
+  });
+
+  destinationSelect.addEventListener("change", () => {
+    syncScaleUI({ refreshPresets: false });
+    if (tempInput.value.trim() !== "") {
+      convertTemperature(tempInput.value.trim());
+    }
+  });
+
+  swapUnitsBtn.addEventListener("click", () => {
+    const currentOrigin = originSelect.value;
+    originSelect.value = destinationSelect.value;
+    destinationSelect.value = currentOrigin;
+    syncScaleUI({ refreshPresets: true });
+    if (tempInput.value.trim() !== "") {
+      convertTemperature(tempInput.value.trim());
+    }
   });
 
   clearHistoryBtn.addEventListener("click", () => {
@@ -258,5 +407,6 @@
     renderHistory();
   });
 
+  syncScaleUI({ refreshPresets: true });
   checkHealth();
 })();

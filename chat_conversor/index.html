@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Conversor IA · Universidad Gerardo Barrios (UGB)</title>
+  <title>Conversor IA Multi-Escala · Universidad Gerardo Barrios (UGB)</title>
 
   <!-- Tipografías institucionales de ugb.edu.sv -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -13,18 +13,10 @@
     rel="stylesheet"
   />
 
-  <!-- Bootstrap 5 CSS -->
-  <link
-    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-    rel="stylesheet"
-    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
-    crossorigin="anonymous"
-  />
-  <!-- Bootstrap Icons -->
-  <link
-    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-    rel="stylesheet"
-  />
+  <!-- Bootstrap 5 CSS (local para evitar bloqueos de Tracking Prevention) -->
+  <link rel="stylesheet" href="assets/vendor/bootstrap.min.css" />
+  <!-- Bootstrap Icons (local) -->
+  <link rel="stylesheet" href="assets/vendor/bootstrap-icons.min.css" />
   <!-- CSS propio separado -->
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -53,11 +45,14 @@
           class="ugb-logo-header"
         />
       </a>
-      <div class="d-flex align-items-center gap-2">
+      <div class="d-flex align-items-center flex-wrap gap-2">
         <span class="ugb-pill-badge">
-          <i class="bi bi-cpu me-1"></i>Modelo <code>conversor.h5</code>
+          <i class="bi bi-cpu me-1"></i><code>conversor.h5</code>
         </span>
-        <span class="ugb-pill-badge ugb-pill-cyan d-none d-sm-inline-flex">
+        <span class="ugb-pill-badge">
+          <i class="bi bi-cpu me-1"></i><code>modelo_celsius_a_kelvin.h5</code>
+        </span>
+        <span id="header-route-badge" class="ugb-pill-badge ugb-pill-cyan d-none d-sm-inline-flex">
           °C → °F
         </span>
       </div>
@@ -70,16 +65,16 @@
       <div class="row align-items-center g-3">
         <div class="col-12 col-md-8">
           <p class="text-uppercase small fw-semibold ugb-text-cyan mb-1 letter-spacing">
-            Programación III · Red Neuronal Keras
+            Programación III · Redes Neuronales Keras
           </p>
-          <h1 class="h3 fw-bold mb-1">Conversor de Grados Celsius a Fahrenheit</h1>
+          <h1 class="h3 fw-bold mb-1">Conversor Universal: Celsius, Fahrenheit y Kelvin</h1>
           <p class="mb-0 text-white-50 small">
-            Predicción en tiempo real conectada al modelo compilado <code>conversor.h5</code> mediante servidor Python nativo.
+            Selecciona cualquier combinación entre °C, °F y K; el servidor enruta automáticamente el modelo entrenado correspondiente.
           </p>
         </div>
         <div class="col-12 col-md-4 text-md-end">
           <span class="ugb-hero-chip">
-            <i class="bi bi-thermometer-half me-1 ugb-text-cyan"></i>Inferencia API REST
+            <i class="bi bi-diagram-3-fill me-2 ugb-text-cyan"></i>2 Modelos Conectados
           </span>
         </div>
       </div>
@@ -98,10 +93,10 @@
                   <i class="bi bi-sliders me-2 ugb-text-cyan"></i>Calculadora de Temperatura IA
                 </h2>
                 <p class="mb-0 small text-white-50">
-                  Ingresa una temperatura en °C para obtener su predicción en °F.
+                  Elige la escala de origen y destino para activar el modelo adecuado.
                 </p>
               </div>
-              <span class="badge ugb-badge-cyan rounded-pill px-3 py-2 fw-semibold">
+              <span id="card-route-badge" class="badge ugb-badge-cyan rounded-pill px-3 py-2 fw-semibold">
                 °C → °F
               </span>
             </div>
@@ -109,8 +104,55 @@
 
           <div class="card-body p-4 bg-white">
             <form id="converter-form" novalidate>
+              <!-- Selectores de escala origen / destino -->
+              <div class="row g-2 align-items-end mb-3">
+                <div class="col-12 col-sm-5">
+                  <label for="origin-select" class="form-label fw-semibold text-dark small mb-1">
+                    Convertir de
+                  </label>
+                  <select id="origin-select" class="form-select form-select-lg ugb-select" aria-label="Escala de origen">
+                    <option value="celsius" selected>Celsius (°C)</option>
+                    <option value="fahrenheit">Fahrenheit (°F)</option>
+                    <option value="kelvin">Kelvin (K)</option>
+                  </select>
+                </div>
+
+                <div class="col-12 col-sm-2 d-grid">
+                  <button
+                    type="button"
+                    id="swap-units-btn"
+                    class="btn ugb-swap-btn"
+                    title="Intercambiar unidades"
+                    aria-label="Intercambiar unidades de origen y destino"
+                  >
+                    <i class="bi bi-arrow-left-right"></i>
+                  </button>
+                </div>
+
+                <div class="col-12 col-sm-5">
+                  <label for="destination-select" class="form-label fw-semibold text-dark small mb-1">
+                    Convertir a
+                  </label>
+                  <select id="destination-select" class="form-select form-select-lg ugb-select" aria-label="Escala de destino">
+                    <option value="celsius">Celsius (°C)</option>
+                    <option value="fahrenheit" selected>Fahrenheit (°F)</option>
+                    <option value="kelvin">Kelvin (K)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Indicador en tiempo real del modelo que se usará -->
+              <div class="ugb-model-indicator rounded-3 p-3 mb-3 d-flex align-items-center gap-2 small">
+                <i class="bi bi-cpu-fill ugb-text-cobalt fs-5"></i>
+                <div>
+                  <span class="text-muted">Modelo seleccionado:</span>
+                  <strong id="selected-model-text" class="ugb-text-navy ms-1">conversor.h5 (Inferencia directa °C → °F)</strong>
+                </div>
+              </div>
+
+              <!-- Campo numérico -->
               <div class="mb-3">
-                <label for="celsius-input" class="form-label fw-semibold text-dark">
+                <label for="temp-input" id="temp-input-label" class="form-label fw-semibold text-dark">
                   Temperatura en grados Celsius (°C)
                 </label>
                 <div class="input-group input-group-lg ugb-input-group">
@@ -121,39 +163,23 @@
                     type="number"
                     step="any"
                     class="form-control border-start-0"
-                    id="celsius-input"
-                    name="celsius"
+                    id="temp-input"
+                    name="valor"
                     placeholder="Ej: 100, 37, 0, -40"
                     required
                     autocomplete="off"
                   />
-                  <span class="input-group-text fw-semibold ugb-unit-tag">°C</span>
+                  <span id="input-unit-tag" class="input-group-text fw-semibold ugb-unit-tag">°C</span>
                 </div>
                 <div class="form-text">
                   Acepta valores positivos, negativos y decimales.
                 </div>
               </div>
 
-              <!-- Ejemplos rápidos -->
+              <!-- Ejemplos rápidos dinámicos según la unidad de origen -->
               <div class="mb-4">
                 <span class="d-block small text-muted fw-semibold mb-2">Valores de prueba rápida:</span>
-                <div class="d-flex flex-wrap gap-2" id="presets-container">
-                  <button type="button" class="btn btn-sm ugb-preset-btn preset-btn" data-celsius="-40">
-                    -40 °C
-                  </button>
-                  <button type="button" class="btn btn-sm ugb-preset-btn preset-btn" data-celsius="0">
-                    0 °C (Congelación)
-                  </button>
-                  <button type="button" class="btn btn-sm ugb-preset-btn preset-btn" data-celsius="25">
-                    25 °C (Ambiente)
-                  </button>
-                  <button type="button" class="btn btn-sm ugb-preset-btn preset-btn" data-celsius="37">
-                    37 °C (Corporal)
-                  </button>
-                  <button type="button" class="btn btn-sm ugb-preset-btn preset-btn" data-celsius="100">
-                    100 °C (Ebullición)
-                  </button>
-                </div>
+                <div class="d-flex flex-wrap gap-2" id="presets-container"></div>
               </div>
 
               <div class="d-grid">
@@ -177,38 +203,43 @@
 
             <!-- Panel de resultado -->
             <section id="result-panel" class="result-panel mt-4 p-4 rounded-4 d-none" aria-live="polite">
-              <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                 <span class="text-uppercase small fw-bold tracking-wide text-muted">
-                  Predicción del modelo
+                  Resultado del modelo
                 </span>
                 <span id="temp-badge" class="badge rounded-pill"></span>
               </div>
 
-              <div class="display-5 fw-bold my-2 ugb-result-number" id="result-fahrenheit">-- °F</div>
+              <div class="display-5 fw-bold my-2 ugb-result-number" id="result-value">--</div>
 
               <div class="progress thermal-bar mb-3" role="progressbar" aria-label="Indicador térmico">
                 <div id="thermal-progress" class="progress-bar" style="width: 50%"></div>
               </div>
 
-              <div class="row g-2 small">
+              <div class="row g-2 small mb-2">
                 <div class="col-6 col-sm-4">
                   <div class="stat-box p-2 rounded-3">
                     <div class="text-muted">Entrada</div>
-                    <div class="fw-semibold" id="result-celsius">-- °C</div>
+                    <div class="fw-semibold" id="result-input">--</div>
                   </div>
                 </div>
                 <div class="col-6 col-sm-4">
                   <div class="stat-box p-2 rounded-3">
                     <div class="text-muted">Fórmula exacta</div>
-                    <div class="fw-semibold" id="result-exact">-- °F</div>
+                    <div class="fw-semibold" id="result-exact">--</div>
                   </div>
                 </div>
                 <div class="col-12 col-sm-4">
                   <div class="stat-box p-2 rounded-3">
                     <div class="text-muted">Diferencia IA</div>
-                    <div class="fw-semibold" id="result-diff">-- °F</div>
+                    <div class="fw-semibold" id="result-diff">--</div>
                   </div>
                 </div>
+              </div>
+
+              <div class="stat-box p-2 rounded-3 small d-flex justify-content-between align-items-center flex-wrap gap-1">
+                <span class="text-muted"><i class="bi bi-diagram-2 me-1"></i>Ruta utilizada:</span>
+                <span class="fw-semibold ugb-text-cobalt" id="result-strategy">--</span>
               </div>
             </section>
           </div>
@@ -223,7 +254,7 @@
               <h2 class="h5 fw-bold mb-0 ugb-text-navy">
                 <i class="bi bi-clock-history ugb-text-cobalt me-2"></i>Historial reciente
               </h2>
-              <p class="text-muted small mb-0">Últimas consultas enviadas a la API</p>
+              <p class="text-muted small mb-0">Últimas conversiones realizadas</p>
             </div>
             <button type="button" id="clear-history-btn" class="btn btn-outline-danger btn-sm rounded-pill d-none">
               <i class="bi bi-trash me-1"></i>Limpiar
@@ -234,15 +265,16 @@
             <div id="history-empty" class="text-center text-muted py-5">
               <i class="bi bi-inbox fs-1 d-block mb-2 ugb-text-cobalt opacity-50"></i>
               <p class="mb-0 fw-semibold">Aún no has realizado conversiones.</p>
-              <p class="small mb-0">Ingresa una temperatura en °C para empezar.</p>
+              <p class="small mb-0">Elige las escalas e ingresa una temperatura para empezar.</p>
             </div>
 
             <div class="table-responsive d-none" id="history-table-wrapper">
-              <table class="table table-hover align-middle mb-0">
+              <table class="table table-hover align-middle mb-0 small">
                 <thead class="ugb-table-head">
                   <tr>
-                    <th>Celsius</th>
-                    <th>Predicción IA</th>
+                    <th>Entrada</th>
+                    <th>Resultado IA</th>
+                    <th>Modelo</th>
                     <th class="text-end">Exacto</th>
                   </tr>
                 </thead>
@@ -265,7 +297,7 @@
         />
       </div>
       <div class="text-white-50 small text-md-end">
-        <div>Servidor Python nativo (<code>http.server</code>) + TensorFlow/Keras (<code>conversor.h5</code>)</div>
+        <div>Servidor Python nativo (<code>http.server</code>) + Modelos <code>conversor.h5</code> y <code>modelo_celsius_a_kelvin.h5</code></div>
         <div>Estilo institucional inspirado en <span class="ugb-text-cyan">ugb.edu.sv</span></div>
       </div>
     </div>
